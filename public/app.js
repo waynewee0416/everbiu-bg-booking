@@ -50,7 +50,7 @@ document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
 function requirePlayerName() {
   const name = nameInput.value.trim();
   if (!name) {
-    showToast('请先在上方输入你的群组昵称！');
+    showToast('請先在上方輸入你的群組暱稱！');
     nameInput.focus();
     return null;
   }
@@ -63,9 +63,9 @@ async function apiRequest(path, method = 'GET', body = null) {
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await res.json().catch(() => ({ ok: false, error: '返回格式异常' }));
+  const data = await res.json().catch(() => ({ ok: false, error: '回傳格式異常' }));
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
+    throw new Error(data.error || `請求失敗 (${res.status})`);
   }
   return data;
 }
@@ -84,12 +84,12 @@ async function fetchState(silent = false) {
   try {
     const data = await apiRequest('/api/state');
     applyPayload(data);
-    if (!silent) showToast('已同步最新名单');
+    if (!silent) showToast('已同步最新名單');
   } catch (err) {
     setupBanner.textContent = `⚠️ ${err.message}`;
     setupBanner.classList.remove('hidden');
     document.getElementById('sessionsGrid').innerHTML =
-      '<div class="empty-state">暂时无法加载数据，请查看上方提示。</div>';
+      '<div class="empty-state">暫時無法載入資料，請查看上方提示。</div>';
   }
 }
 
@@ -103,9 +103,9 @@ function renderSessions() {
     : 0;
 
   document.getElementById('statsSummary').innerHTML = `
-    <span class="stat-pill">共 <strong>${sessions.length}</strong> 个开局日</span>
-    <span class="stat-pill open">${openCount} 个尚有空位</span>
-    ${me ? `<span class="stat-pill mine">你已报 ${myCount} 局</span>` : ''}
+    <span class="stat-pill">共 <strong>${sessions.length}</strong> 個開局日</span>
+    <span class="stat-pill open">${openCount} 個尚有空位</span>
+    ${me ? `<span class="stat-pill mine">你已報 ${myCount} 局</span>` : ''}
   `;
 
   const filtered = sessions.filter((s) => {
@@ -118,7 +118,7 @@ function renderSessions() {
   const grid = document.getElementById('sessionsGrid');
   if (!filtered.length) {
     grid.innerHTML =
-      '<div class="empty-state">暂无符合筛选条件的开局，点右上角「＋ 开新局」发起一局吧！</div>';
+      '<div class="empty-state">暫無符合篩選條件的開局，點右上角「＋ 開新局」發起一局吧！</div>';
     return;
   }
 
@@ -159,13 +159,13 @@ function renderSessions() {
 
       const actionsHtml = myEntry
         ? `
-          <button type="button" class="btn btn-ghost" data-action="edit" data-date="${s.dateKey}">✏️ 备注</button>
-          <button type="button" class="btn btn-ghost" data-action="switch" data-date="${s.dateKey}">🔄 转场</button>
+          <button type="button" class="btn btn-ghost" data-action="edit" data-date="${s.dateKey}">✏️ 備註</button>
+          <button type="button" class="btn btn-ghost" data-action="switch" data-date="${s.dateKey}">🔄 轉場</button>
           <button type="button" class="btn btn-danger btn-compact" data-action="leave" data-date="${s.dateKey}">退出</button>
         `
         : isFull
-        ? `<button type="button" class="btn btn-ghost" disabled>名额已满 (${count}/${s.maxPlayers})</button>`
-        : `<button type="button" class="btn btn-primary" data-action="join" data-date="${s.dateKey}">＋ 加入 ${s.dateKey} 这局</button>`;
+        ? `<button type="button" class="btn btn-ghost" disabled>名額已滿 (${count}/${s.maxPlayers})</button>`
+        : `<button type="button" class="btn btn-primary" data-action="join" data-date="${s.dateKey}">＋ 加入 ${s.dateKey} 這局</button>`;
 
       return `
         <article class="session-card">
@@ -175,17 +175,17 @@ function renderSessions() {
                 <div class="session-date-row">
                   <h2 class="session-date">${escapeHtml(s.dateKey)} (${escapeHtml(s.weekday)})</h2>
                   <span class="status-badge ${isFull ? 'full' : 'open'}">
-                    ${isFull ? '✅ 已成团' : `缺 ${remaining} 人`}
+                    ${isFull ? '✅ 已成團' : `缺 ${remaining} 人`}
                   </span>
                 </div>
                 <p class="session-title">${escapeHtml(s.title)}</p>
               </div>
-              <button type="button" class="icon-delete" title="删除此日开局" data-action="delete" data-date="${s.dateKey}">🗑️</button>
+              <button type="button" class="icon-delete" title="刪除此日開局" data-action="delete" data-date="${s.dateKey}">🗑️</button>
             </div>
 
             <div class="progress-wrap">
               <div class="progress-meta">
-                <span>报名进度</span>
+                <span>報名進度</span>
                 <strong>${count} / ${s.maxPlayers}</strong>
               </div>
               <div class="progress-track">
@@ -214,19 +214,19 @@ function renderVenue() {
 
   document.getElementById('venueReadView').innerHTML = `
     <div class="venue-item">
-      <div class="venue-item-label">🏠 场地地点 / 交通指引</div>
+      <div class="venue-item-label">🏠 場地地點 / 交通指引</div>
       <div class="venue-item-value">${escapeHtml(v.location)}</div>
     </div>
     <div class="venue-item">
-      <div class="venue-item-label">💰 收费参考</div>
+      <div class="venue-item-label">💰 收費參考</div>
       <div class="venue-item-value">${escapeHtml(v.fee)}</div>
     </div>
     <div class="venue-item">
-      <div class="venue-item-label">🕒 常见开局时间</div>
+      <div class="venue-item-label">🕒 常見開局時間</div>
       <div class="venue-item-value">${escapeHtml(v.hours)}</div>
     </div>
     <div class="venue-item">
-      <div class="venue-item-label">📋 约局规则</div>
+      <div class="venue-item-label">📋 約局規則</div>
       <ol class="venue-rules-list">${rulesHtml}</ol>
     </div>
   `;
@@ -257,7 +257,7 @@ async function handleSessionAction(action, dateKey) {
     document.getElementById('joinDateHidden').value = dateKey;
     document.getElementById('joinModalTitle').textContent =
       action === 'edit'
-        ? `✏️ 更新 ${dateKey} (${session.weekday}) 备注`
+        ? `✏️ 更新 ${dateKey} (${session.weekday}) 備註`
         : `✋ 加入 ${dateKey} (${session.weekday})`;
     document.getElementById('joinPlayerDisplay').textContent = playerName;
     document.getElementById('joinNoteInput').value = existing ? existing.note : '';
@@ -269,7 +269,7 @@ async function handleSessionAction(action, dateKey) {
   if (action === 'leave') {
     const playerName = requirePlayerName();
     if (!playerName) return;
-    if (!confirm(`确定要把「${playerName}」从 ${dateKey} (${session.weekday}) 移出名单吗？`)) return;
+    if (!confirm(`確定要把「${playerName}」從 ${dateKey} (${session.weekday}) 移出名單嗎？`)) return;
     try {
       const data = await apiRequest('/api/sessions/leave', 'POST', { rawDate: dateKey, playerName });
       applyPayload(data);
@@ -290,12 +290,12 @@ async function handleSessionAction(action, dateKey) {
         !s.players.some((p) => p.name.toLowerCase() === playerName.toLowerCase())
     );
     if (!targets.length) {
-      showToast('目前没有其他有空位且你尚未报名的日期可转场');
+      showToast('目前沒有其他有空位且你尚未報名的日期可轉場');
       return;
     }
     document.getElementById('switchFromHidden').value = dateKey;
     document.getElementById('switchDesc').textContent =
-      `将「${playerName}」由 ${dateKey} (${session.weekday}) 转场到：`;
+      `將「${playerName}」由 ${dateKey} (${session.weekday}) 轉場到：`;
     document.getElementById('switchTargetSelect').innerHTML = targets
       .map(
         (t) =>
@@ -308,11 +308,11 @@ async function handleSessionAction(action, dateKey) {
   }
 
   if (action === 'delete') {
-    if (!confirm(`确定要删除 ${dateKey} (${session.weekday}) 这一整场开局吗？`)) return;
+    if (!confirm(`確定要刪除 ${dateKey} (${session.weekday}) 這一整場開局嗎？`)) return;
     try {
       const data = await apiRequest('/api/sessions', 'DELETE', { rawDate: dateKey });
       applyPayload(data);
-      showToast(`已删除 ${dateKey} 开局`);
+      showToast(`已刪除 ${dateKey} 開局`);
     } catch (err) {
       showToast(err.message);
     }
@@ -364,9 +364,9 @@ document.getElementById('joinForm').addEventListener('submit', async (e) => {
     closeModal('joinModal');
     applyPayload(data);
     if (data.becameFull) {
-      showToast(`🎉 ${rawDate} 满人成团啦！`);
+      showToast(`🎉 ${rawDate} 滿人成團啦！`);
     } else {
-      showToast(data.updatedNote ? '已更新备注！' : `已成功加入 ${rawDate}！`);
+      showToast(data.updatedNote ? '已更新備註！' : `已成功加入 ${rawDate}！`);
     }
   } catch (err) {
     showToast(err.message);
@@ -391,7 +391,7 @@ document.getElementById('switchForm').addEventListener('submit', async (e) => {
     });
     closeModal('switchModal');
     applyPayload(data);
-    showToast(data.becameFull ? `🎉 已转场到 ${toDate}，满人成团！` : `已转场到 ${toDate}！`);
+    showToast(data.becameFull ? `🎉 已轉場到 ${toDate}，滿人成團！` : `已轉場到 ${toDate}！`);
   } catch (err) {
     showToast(err.message);
   }
@@ -429,7 +429,7 @@ document.getElementById('createForm').addEventListener('submit', async (e) => {
     });
     closeModal('createModal');
     applyPayload(data);
-    showToast('新开局已建立！');
+    showToast('新開局已建立！');
   } catch (err) {
     showToast(err.message);
   }
@@ -469,7 +469,7 @@ venueEditForm.addEventListener('submit', async (e) => {
     applyPayload(data);
     venueEditForm.classList.add('hidden');
     venueReadView.classList.remove('hidden');
-    showToast('已更新场地与群规！');
+    showToast('已更新場地與群規！');
   } catch (err) {
     showToast(err.message);
   }
@@ -479,9 +479,9 @@ venueEditForm.addEventListener('submit', async (e) => {
 document.getElementById('copyWhatsappBtn').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(latestWhatsappText);
-    showToast('已复制 WhatsApp 名单到剪贴板！');
+    showToast('已複製 WhatsApp 名單到剪貼簿！');
   } catch {
-    showToast('请长按下方文字手动复制');
+    showToast('請長按下方文字手動複製');
   }
 });
 

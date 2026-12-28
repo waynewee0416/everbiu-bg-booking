@@ -1,98 +1,98 @@
-# Everbiu BG 約戰交流區 — Cloudflare Workers + D1 云端桌游约局看板
+# Everbiu BG 約戰交流區 — Cloudflare Workers + D1 雲端桌遊約局看板
 
-零构建步骤、完全运行在 Cloudflare 免费额度内的桌游约局网页系统（前端静态资源 + 后端 REST API + Cloudflare D1 SQLite 共享数据库），直接通过 **GitHub → Cloudflare** 自动部署。
+零建置步驟、完全運行於 Cloudflare 免費額度內的桌遊約局網頁系統（前端靜態資源 ＋ 後端 REST API ＋ Cloudflare D1 SQLite 共用資料庫），直接透過 **GitHub → Cloudflare** 自動部署。
 
-## 档案结构
+## 檔案結構
 
 ```text
 everbiu-bg-cloudflare/
-├── wrangler.jsonc     # Cloudflare Workers 与 D1 数据库配置
-├── package.json       # 项目脚本与 Wrangler 依赖
-├── schema.sql         # D1 数据表结构参考（首次访问会自动建表，无需手动执行）
+├── wrangler.jsonc     # Cloudflare Workers 與 D1 資料庫設定
+├── package.json       # 專案指令與 Wrangler 依賴
+├── schema.sql         # D1 資料表結構參考（首次開啟會自動建表，無需手動執行）
 ├── .gitignore
 ├── src/
-│   └── worker.js      # Cloudflare Worker 后端 API 与自动初始化逻辑
+│   └── worker.js      # Cloudflare Worker 後端 API 與自動初始化邏輯
 ├── public/
-│   ├── index.html     # 手机优先预约看板页面
-│   ├── styles.css     # 响应式样式
-│   └── app.js         # 前端交互、报名/转场/场地编辑、一键分享 WhatsApp
+│   ├── index.html     # 手機優先預約看板頁面
+│   ├── styles.css     # 響應式樣式
+│   └── app.js         # 前端互動、報名／轉場／場地編輯、一鍵分享 WhatsApp
 └── tests/
-    └── worker.test.js # 自动化接口测试
+    └── worker.test.js # 自動化介面測試
 ```
 
 ---
 
-## 详细部署步骤（GitHub + Cloudflare，全程免费、无需本机安装 CLI）
+## 詳細部署步驟（GitHub ＋ Cloudflare，全程免費、無需本機安裝 CLI）
 
-### 第一步：在 Cloudflare 新建 D1 数据库（用来保存全群共享的约局名单）
+### 第一步：在 Cloudflare 新建 D1 資料庫（用來儲存全群共用的約局名單）
 
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)。
-2. 左侧菜单进入 **Storage & Databases** → **D1 SQL database**。
-3. 点击 **Create**（创建数据库）：
-   - **Database name**：填写 `everbiu-bg-db`
-   - **Location**：选 `Asia-Pacific (APAC)`（离香港最近，速度最快）
-   - 点击 **Create**。
-4. 创建成功后，在数据库详情页复制 **Database ID**（一串类似 `a1b2c3d4-xxxx-xxxx-xxxx-xxxxxxxxxxxx` 的 UUID）。
+1. 登入 [Cloudflare Dashboard](https://dash.cloudflare.com/)。
+2. 左側選單進入 **Storage & Databases** → **D1 SQL database**。
+3. 點擊 **Create**（建立資料庫）：
+   - **Database name**：填寫 `everbiu-bg-db`
+   - **Location**：選擇 `Asia-Pacific (APAC)`（離香港最近，速度最快）
+   - 點擊 **Create**。
+4. 建立成功後，在資料庫詳情頁複製 **Database ID**（一串類似 `a1b2c3d4-xxxx-xxxx-xxxx-xxxxxxxxxxxx` 的 UUID）。
 
 ---
 
-### 第二步：把完整档案上传到 GitHub
+### 第二步：把完整檔案上傳到 GitHub
 
-1. 打开 `wrangler.jsonc`，将里面的占位符替换成你刚才复制的 **Database ID**：
+1. 打開 `wrangler.jsonc`，將裡面的預留文字替換成你剛才複製的 **Database ID**：
    ```jsonc
-   "database_id": "粘贴你的_D1_DATABASE_ID"
+   "database_id": "貼上你的_D1_DATABASE_ID"
    ```
-2. 登录 [GitHub](https://github.com/)，点击右上角 **+** → **New repository**：
-   - 仓库名例如：`everbiu-bg-booking`
-   - 选 Public 或 Private 都可以（Cloudflare 都支持）
-   - 点击 **Create repository**。
-3. 将 `everbiu-bg-cloudflare/` 文件夹里的所有文件上传到该仓库（可用 Git 推送，或直接在 GitHub 网页点 **uploading an existing file** 拖入上传）：
+2. 登入 [GitHub](https://github.com/)，點擊右上角 **+** → **New repository**：
+   - 倉庫名稱例如：`everbiu-bg-booking`
+   - 選擇 Public 或 Private 皆可（Cloudflare 兩者都支援）
+   - 點擊 **Create repository**。
+3. 將 `everbiu-bg-cloudflare/` 資料夾內的所有檔案上傳到該倉庫（可用 Git 推送，或直接在 GitHub 網頁點 **uploading an existing file** 拖入上傳）：
    ```bash
    cd everbiu-bg-cloudflare
    git init
    git branch -M main
    git add .
    git commit -m "Initial Everbiu BG Cloudflare booking app"
-   git remote add origin https://github.com/<你的用户名>/everbiu-bg-booking.git
+   git remote add origin https://github.com/<你的用戶名>/everbiu-bg-booking.git
    git push -u origin main
    ```
 
 ---
 
-### 第三步：在 Cloudflare 连接 GitHub 自动部署
+### 第三步：在 Cloudflare 連結 GitHub 自動部署
 
-1. 回到 [Cloudflare Dashboard](https://dash.cloudflare.com/) → 左侧进入 **Compute (Workers)** → **Workers & Pages**。
-2. 点击 **Create**（创建）→ 选择 **Import a repository**（从 GitHub 导入仓库）→ 授权并选择你刚才建的 `everbiu-bg-booking` 仓库。
-3. 在构建设置页面：
+1. 回到 [Cloudflare Dashboard](https://dash.cloudflare.com/) → 左側進入 **Compute (Workers)** → **Workers & Pages**。
+2. 點擊 **Create**（建立）→ 選擇 **Import a repository**（從 GitHub 匯入倉庫）→ 授權並選擇剛建立的 `everbiu-bg-booking` 倉庫。
+3. 在建置設定頁面核對以下項目：
    - **Project name**：`everbiu-bg-booking`
-   - **Build command**：留空（不需要打包构建！）
-   - **Deploy command**：保留默认的 `npx wrangler deploy`
-   - **Root directory**：保持默认 `/`
-4. 点击 **Save and Deploy**（保存并部署），等待约 30 秒即可完成！
+   - **Build command**：留空（不需要打包建置！）
+   - **Deploy command**：保留預設的 `npx wrangler deploy`
+   - **Root directory**：保持預設 `/`
+4. 點擊 **Save and Deploy**（儲存並部署），等待約 30 秒即可完成！
 
 ---
 
-### 第四步：验证上线并放到 WhatsApp 群组
+### 第四步：驗證上線並放進 WhatsApp 群組
 
-1. 部署完成后，Cloudflare 会分配一个免费 HTTPS 网址，例如：
+1. 部署完成後，Cloudflare 會分配一個免費 HTTPS 網址，例如：
    `https://everbiu-bg-booking.<你的子域>.workers.dev`
-2. 手机打开该网址：
-   - 首次访问时，`src/worker.js` 会**自动在 D1 数据库建立数据表并写入默认示例局**，无需任何手动 SQL 操作。
-   - 点进「**📍 场地与规则**」→「**✏️ 编辑资讯**」，把实际场地地址、收费和群规改好保存。
-   - 删掉不需要的示例局，点「**＋ 开新局**」建好本周的真实开局日期。
-3. 将这个网址贴到「**Everbiu BG 約戰交流區**」的**群组简介**或**置顶消息**中：
-   - 群友点开链接输入一次昵称，之后每次点开即可一键报名、改到达时间、一键转场。
-   - 报名完还可点「**📋 分享到 WhatsApp → 💬 转发到 WhatsApp**」，一键把最新整齐名单贴回群里。
+2. 用手機打開該網址：
+   - 首次開啟時，`src/worker.js` 會**自動在 D1 資料庫建立資料表並寫入預設示範局**，無需任何手動 SQL 操作。
+   - 點進「**📍 場地與規則**」→「**✏️ 編輯資訊**」，把實際場地地址、收費和群規改好儲存。
+   - 刪掉不需要的示範局，點「**＋ 開新局**」建立本週的真實開局日期。
+3. 將這個網址貼到「**Everbiu BG 約戰交流區**」的**群組簡介**或**置頂訊息**中：
+   - 群友點開連結輸入一次暱稱，之後每次打開即可一鍵報名、修改到達時間、一鍵轉場。
+   - 報名完還可點「**📋 分享到 WhatsApp → 💬 轉發到 WhatsApp**」，一鍵把最新整齊名單貼回群組。
 
 ---
 
-## 后续更新与进阶玩法
+## 後續更新與進階功能
 
-- **自动更新**：以后只要修改 GitHub 仓库里的代码并 Push，Cloudflare 会自动重新部署。
-- **自定义域名（可选）**：如果以后买了域名并托管在 Cloudflare，可在 Worker 的 **Settings → Domains & Routes** 绑定自己的短网址（例如 `bg.yourdomain.com`）。
-- **本地开发测试**：
+- **自動更新**：日後只要修改 GitHub 倉庫裡的程式碼並 Push，Cloudflare 會自動重新部署。
+- **自訂網域（選配）**：如果日後買了網域並託管於 Cloudflare，可在 Worker 的 **Settings → Domains & Routes** 綁定自己的短網址（例如 `bg.yourdomain.com`）。
+- **本機開發測試**：
   ```bash
   npm install
-  npm test        # 运行接口测试
-  npm run dev     # 本地启动 Wrangler 预览
+  npm test        # 執行介面測試
+  npm run dev     # 本機啟動 Wrangler 預覽
   ```

@@ -3,18 +3,18 @@ const WEEKDAYS_ZH = ['星期日', '星期一', '星期二', '星期三', '星期
 const DEFAULT_GROUP_NAME = 'Everbiu BG 約戰交流區';
 
 const DEFAULT_VENUE_INFO = {
-  location: '旺角／油麻地 Party Room（点上方「场地与规则」即可随时更新实际地址）',
-  fee: '约 HK$70 / 位（平日晚间；实际按当日开局人数平分）',
-  hours: '平日 19:00–23:30｜周末及公众假期 14:00–23:00',
+  location: '旺角／油麻地 Party Room（點上方「場地與規則」即可隨時更新實際地址）',
+  fee: '約 HK$70 / 位（平日晚間；實際按當日開局人數平分）',
+  hours: '平日 19:00–23:30｜週末及公眾假期 14:00–23:00',
   rules: [
-    '一般默认 4 人成团，开局时可自定义人数上限（例如 6 人 / 8 人）',
-    '报名时可附上预计到达时间（如 19:00）或想玩的桌游名称',
-    '如需转场或临时退出，请尽早在网页更新方便其他群友补位',
+    '一般預設 4 人成團，開局時可自訂人數上限（例如 6 人 / 8 人）',
+    '報名時可附上預計到達時間（如 19:00）或想玩的桌遊名稱',
+    '如需轉場或臨時退出，請盡早在網頁更新方便其他群友補位',
   ],
 };
 
 /**
- * 将日期（支持 "28/12"、"3/1"、"2026-12-28"）标准化为 { dateKey, isoDate, weekday }
+ * 將日期（支援 "28/12"、"3/1"、"2026-12-28"）標準化為 { dateKey, isoDate, weekday }
  */
 export function normalizeDateInput(raw, referenceDate = new Date()) {
   if (!raw || typeof raw !== 'string') return null;
@@ -81,11 +81,11 @@ export function formatSessionBlock(session) {
 
 export function formatAllSessions(state, siteUrl = '') {
   if (!state.sessions.length) {
-    const linkLine = siteUrl ? `\n🌐 预约网页：${siteUrl}` : '';
-    return `🎲 *${state.groupName} — 約開 Game 名單*\n\n目前暂无开局日期，打开预约网页即可发起第一局！${linkLine}`;
+    const linkLine = siteUrl ? `\n🌐 預約網頁：${siteUrl}` : '';
+    return `🎲 *${state.groupName} — 約開 Game 名單*\n\n目前暫無開局日期，打開預約網頁即可發起第一局！${linkLine}`;
   }
   const body = state.sessions.map(formatSessionBlock).join('\n\n');
-  const linkLine = siteUrl ? `\n\n🌐 在线看空位 / 一键报名：\n${siteUrl}` : '';
+  const linkLine = siteUrl ? `\n\n🌐 線上睇空位 / 一鍵報名：\n${siteUrl}` : '';
   return `🎲 *${state.groupName} — 約開 Game 名單*\n\n${body}${linkLine}`;
 }
 
@@ -161,7 +161,7 @@ async function ensureSchema(db) {
         'initialized',
         '1'
       ),
-      // 预置示例局方便首次部署后立即看到效果（可在网页随时删除）
+      // 預置示範局方便首次部署後立即看到效果（可在網頁隨時刪除）
       db
         .prepare(
           'INSERT OR IGNORE INTO sessions (id, date_key, weekday, title, max_players, host, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -171,17 +171,17 @@ async function ensureSchema(db) {
         .prepare(
           'INSERT OR IGNORE INTO sessions (id, date_key, weekday, title, max_players, host, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
         )
-        .bind('2026-12-29', '29/12', '星期二', '轻松策略局', 4, 'Wayne', now),
+        .bind('2026-12-29', '29/12', '星期二', '輕鬆策略局', 4, 'Wayne', now),
       db
         .prepare(
           'INSERT OR IGNORE INTO sessions (id, date_key, weekday, title, max_players, host, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
         )
-        .bind('2026-12-30', '30/12', '星期三', '中策 / 派对游戏局', 4, 'Wayne', now),
+        .bind('2026-12-30', '30/12', '星期三', '中策 / 派對遊戲局', 4, 'Wayne', now),
       db
         .prepare(
           'INSERT OR IGNORE INTO sessions (id, date_key, weekday, title, max_players, host, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
         )
-        .bind('2027-01-03', '3/1', '星期日', '周末全日桌游局', 4, 'Wayne', now),
+        .bind('2027-01-03', '3/1', '星期日', '週末全日桌遊局', 4, 'Wayne', now),
       db
         .prepare('INSERT OR IGNORE INTO players (session_id, name, note, joined_at) VALUES (?, ?, ?, ?)')
         .bind('2026-12-28', 'Wayne', '', now),
@@ -305,7 +305,7 @@ export default {
           {
             ok: false,
             error:
-              '尚未绑定 Cloudflare D1 数据库（变量名 DB）。请按 README 指引创建 D1 数据库并在 wrangler.jsonc 填入 database_id 后重新部署。',
+              '尚未綁定 Cloudflare D1 資料庫（變數名稱 DB）。請按 README 指引建立 D1 資料庫並在 wrangler.jsonc 填入 database_id 後重新部署。',
           },
           503
         );
@@ -325,14 +325,14 @@ export default {
           });
         }
 
-        // POST /api/sessions — 开新局
+        // POST /api/sessions — 開新局
         if (url.pathname === '/api/sessions' && request.method === 'POST') {
           const { rawDate, maxPlayers = 4, title = '', host = '群友', hostNote = '' } =
             await readJsonBody(request);
           const normalized = normalizeDateInput(rawDate);
           if (!normalized) {
             return jsonResponse(
-              { ok: false, error: '日期格式不正确，请使用 日/月 格式（例如 4/1 或 28/12）。' },
+              { ok: false, error: '日期格式不正確，請使用 日/月 格式（例如 4/1 或 28/12）。' },
               400
             );
           }
@@ -340,7 +340,7 @@ export default {
           const existing = await findSessionRow(env.DB, normalized.dateKey);
           if (existing) {
             return jsonResponse(
-              { ok: false, error: `${existing.date_key} (${existing.weekday}) 已经有局，直接加入即可！` },
+              { ok: false, error: `${existing.date_key} (${existing.weekday}) 已經有局，直接加入即可！` },
               400
             );
           }
@@ -382,12 +382,12 @@ export default {
           });
         }
 
-        // DELETE /api/sessions — 删除某日开局
+        // DELETE /api/sessions — 刪除某日開局
         if (url.pathname === '/api/sessions' && request.method === 'DELETE') {
           const { rawDate } = await readJsonBody(request);
           const session = await findSessionRow(env.DB, rawDate);
           if (!session) {
-            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的开局。` }, 404);
+            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的開局。` }, 404);
           }
 
           await env.DB.batch([
@@ -403,18 +403,18 @@ export default {
           });
         }
 
-        // POST /api/sessions/join — 加入或更新备注
+        // POST /api/sessions/join — 加入或更新備註
         if (url.pathname === '/api/sessions/join' && request.method === 'POST') {
           const { rawDate, playerName, note = '' } = await readJsonBody(request);
           const cleanName = String(playerName || '').trim();
           const cleanNote = String(note || '').trim();
           if (!cleanName) {
-            return jsonResponse({ ok: false, error: '请先输入你的群组昵称。' }, 400);
+            return jsonResponse({ ok: false, error: '請先輸入你的群組暱稱。' }, 400);
           }
 
           const session = await findSessionRow(env.DB, rawDate);
           if (!session) {
-            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的开局。` }, 404);
+            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的開局。` }, 404);
           }
 
           const currentPlayersRes = await env.DB.prepare(
@@ -440,7 +440,7 @@ export default {
               return jsonResponse(
                 {
                   ok: false,
-                  error: `${session.date_key} (${session.weekday}) 已满人（${currentPlayers.length}/${session.max_players}）！`,
+                  error: `${session.date_key} (${session.weekday}) 已滿人（${currentPlayers.length}/${session.max_players}）！`,
                 },
                 409
               );
@@ -469,7 +469,7 @@ export default {
           const cleanName = String(playerName || '').trim();
           const session = await findSessionRow(env.DB, rawDate);
           if (!session) {
-            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的开局。` }, 404);
+            return jsonResponse({ ok: false, error: `找不到 ${rawDate} 的開局。` }, 404);
           }
 
           const existing = await env.DB.prepare(
@@ -479,7 +479,7 @@ export default {
             .first();
           if (!existing) {
             return jsonResponse(
-              { ok: false, error: `${cleanName} 目前不在 ${session.date_key} 名单内。` },
+              { ok: false, error: `${cleanName} 目前不在 ${session.date_key} 名單內。` },
               404
             );
           }
@@ -493,17 +493,17 @@ export default {
           });
         }
 
-        // POST /api/sessions/switch — 原子一键转场
+        // POST /api/sessions/switch — 原子一鍵轉場
         if (url.pathname === '/api/sessions/switch' && request.method === 'POST') {
           const { fromDate, toDate, playerName, note = null } = await readJsonBody(request);
           const cleanName = String(playerName || '').trim();
 
           const src = await findSessionRow(env.DB, fromDate);
           const dst = await findSessionRow(env.DB, toDate);
-          if (!src) return jsonResponse({ ok: false, error: `找不到原日期 ${fromDate} 的开局。` }, 404);
-          if (!dst) return jsonResponse({ ok: false, error: `找不到目标日期 ${toDate} 的开局。` }, 404);
+          if (!src) return jsonResponse({ ok: false, error: `找不到原日期 ${fromDate} 的開局。` }, 404);
+          if (!dst) return jsonResponse({ ok: false, error: `找不到目標日期 ${toDate} 的開局。` }, 404);
           if (src.id === dst.id) {
-            return jsonResponse({ ok: false, error: '原日期与目标日期相同，无需转场。' }, 400);
+            return jsonResponse({ ok: false, error: '原日期與目標日期相同，無需轉場。' }, 400);
           }
 
           const [srcPlayer, dstPlayersRes] = await Promise.all([
@@ -519,7 +519,7 @@ export default {
 
           if (!srcPlayer) {
             return jsonResponse(
-              { ok: false, error: `${cleanName} 不在 ${src.date_key} 名单内。` },
+              { ok: false, error: `${cleanName} 不在 ${src.date_key} 名單內。` },
               404
             );
           }
@@ -527,7 +527,7 @@ export default {
           const dstPlayers = dstPlayersRes.results || [];
           if (dstPlayers.some((p) => p.name.toLowerCase() === cleanName.toLowerCase())) {
             return jsonResponse(
-              { ok: false, error: `${cleanName} 已经在 ${dst.date_key} 名单内了！` },
+              { ok: false, error: `${cleanName} 已經在 ${dst.date_key} 名單內了！` },
               409
             );
           }
@@ -535,7 +535,7 @@ export default {
             return jsonResponse(
               {
                 ok: false,
-                error: `目标日期 ${dst.date_key} 已满人（${dstPlayers.length}/${dst.max_players}），因此保留你原本在 ${src.date_key} 的位置。`,
+                error: `目標日期 ${dst.date_key} 已滿人（${dstPlayers.length}/${dst.max_players}），因此保留你原本在 ${src.date_key} 的位置。`,
               },
               409
             );
@@ -558,7 +558,7 @@ export default {
           });
         }
 
-        // PUT /api/venue — 更新群组名称或场地与规则
+        // PUT /api/venue — 更新群組名稱或場地與規則
         if (url.pathname === '/api/venue' && request.method === 'PUT') {
           const body = await readJsonBody(request);
           const current = await readFullState(env.DB);
@@ -604,16 +604,16 @@ export default {
           });
         }
 
-        return jsonResponse({ ok: false, error: 'Not Found' }, 404);
+        return jsonResponse({ ok: false, error: '找不到對應的 API 路徑' }, 404);
       } catch (err) {
         return jsonResponse(
-          { ok: false, error: `服务器处理失败：${err?.message || String(err)}` },
+          { ok: false, error: `伺服器處理失敗：${err?.message || String(err)}` },
           500
         );
       }
     }
 
-    // 非 API 请求交由 Cloudflare Static Assets 返回前端页面
+    // 非 API 請求交由 Cloudflare Static Assets 返回前端頁面
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }

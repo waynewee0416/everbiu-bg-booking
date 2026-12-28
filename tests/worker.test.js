@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { resetSchemaCacheForTests } from '../src/worker.js';
 
 /**
- * 使用 Node 内置 SQLite 完整模拟 Cloudflare D1 接口（prepare / bind / first / all / run / batch）
+ * 使用 Node 內建 SQLite 完整模擬 Cloudflare D1 介面（prepare / bind / first / all / run / batch）
  */
 function createMockD1() {
   const sqlite = new DatabaseSync(':memory:');
@@ -95,7 +95,7 @@ test('auto-creates schema, seeds initial sessions, and supports full booking lif
   const created = await req(env, '/api/sessions', 'POST', {
     rawDate: '2027-01-04',
     maxPlayers: 6,
-    title: '血染钟楼',
+    title: '血染鐘樓',
     host: 'Lara@botc',
     hostNote: '19:00',
   });
@@ -138,7 +138,7 @@ test('auto-creates schema, seeds initial sessions, and supports full booking lif
     note: '',
   });
   assert.equal(jFull.status, 409);
-  assert.match(jFull.data.error, /已满人/);
+  assert.match(jFull.data.error, /已滿人/);
 
   // 4. POST /api/sessions/switch atomically blocks full target and succeeds on open target
   const swFail = await req(env, '/api/sessions/switch', 'POST', {
@@ -147,7 +147,7 @@ test('auto-creates schema, seeds initial sessions, and supports full booking lif
     playerName: 'Kelvin',
   });
   assert.equal(swFail.status, 409);
-  assert.match(swFail.data.error, /已满人/);
+  assert.match(swFail.data.error, /已滿人/);
 
   const swOk = await req(env, '/api/sessions/switch', 'POST', {
     fromDate: '30/12',
@@ -171,13 +171,13 @@ test('auto-creates schema, seeds initial sessions, and supports full booking lif
   // 6. PUT /api/venue updates venue and rules
   const venueUpd = await req(env, '/api/venue', 'PUT', {
     groupName: 'Everbiu BG 約戰交流區',
-    location: '旺角好景商业中心 1502 室',
+    location: '旺角好景商業中心 1502 室',
     fee: 'HK$80 / 位',
     hours: '平日 19:00–23:30',
-    rules: ['4 人成团', '临时退出请提前通知'],
+    rules: ['4 人成團', '臨時退出請提前通知'],
   });
   assert.equal(venueUpd.status, 200);
-  assert.equal(venueUpd.data.state.venueInfo.location, '旺角好景商业中心 1502 室');
+  assert.equal(venueUpd.data.state.venueInfo.location, '旺角好景商業中心 1502 室');
 
   // 7. DELETE /api/sessions deletes session cleanly
   const del = await req(env, '/api/sessions', 'DELETE', { rawDate: '4/1' });
