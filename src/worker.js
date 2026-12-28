@@ -97,9 +97,30 @@ function jsonResponse(payload, status = 200) {
       'cache-control': 'no-store',
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'access-control-allow-headers': 'Content-Type',
+      'access-control-allow-headers': 'Content-Type, X-Source',
     },
   });
+}
+
+function maybeNotifyRailwayBot({ request, env, ctx, text }) {
+  const webhookUrl = (env.BOT_WEBHOOK_URL || '').trim();
+  if (!webhookUrl || !text) return;
+  // 若請求本身來自 Railway WhatsApp Bot，Bot 已直接在群組回覆，無需重複觸發 Webhook
+  if (request.headers.get('x-source') === 'whatsapp-bot') return;
+
+  const headers = { 'Content-Type': 'application/json' };
+  const secret = (env.BOT_WEBHOOK_SECRET || '').trim();
+  if (secret) headers['X-Webhook-Secret'] = secret;
+
+  const task = fetch(webhookUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ text }),
+  }).catch(() => {});
+
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(task);
+  }
 }
 
 let schemaReady = false;
@@ -288,7 +309,7 @@ export function resetSchemaCacheForTests() {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith('/api/')) {
@@ -375,6 +396,15 @@ export default {
 
           await env.DB.batch(stmts);
           const state = await readFullState(env.DB);
+          const createdSession = state.sessions.find((s) => s.id === normalized.isoDate);
+          if (createdSession) {
+            maybeNotifyRailwayBot({
+              request,
+              env,
+              ctx,
+              text: `🆕 [網頁同步] *${createdSession.host}* 開咗新局！\n\n${formatSessionBlock(createdSession)}`,
+            });
+          }
           return jsonResponse({
             ok: true,
             state,
@@ -396,6 +426,12 @@ export default {
           ]);
 
           const state = await readFullState(env.DB);
+          maybeNotifyRailwayBot({
+            request,
+            env,
+            ctx,
+            text: `🗑️ [網頁同步] 已取消 *${session.date_key} (${session.weekday})* 的開局。`,
+          });
           return jsonResponse({
             ok: true,
             state,
@@ -454,6 +490,21 @@ export default {
           }
 
           const state = await readFullState(env.DB);
+          const updatedSession = state.sessions.find((s) => s.id === session.id);
+          if (updatedSession) {
+            const fullTag = becameFull
+              ? `\n🎉 *${updatedSession.dateKey} 滿 ${updatedSession.maxPlayers} 人成團啦！*`
+              : '';
+            const actionText = updatedNote
+              ? `📝 [網頁同步] *${cleanName}* 更新了 *${updatedSession.dateKey}* 的備註`
+              : `✅ [網頁同步] *${cleanName}* 已加入 *${updatedSession.dateKey} (${updatedSession.weekday})*！`;
+            maybeNotifyRailwayBot({
+              request,
+              env,
+              ctx,
+              text: `${actionText}${fullTag}\n\n${formatSessionBlock(updatedSession)}`,
+            });
+          }
           return jsonResponse({
             ok: true,
             updatedNote,
@@ -486,6 +537,15 @@ export default {
 
           await env.DB.prepare('DELETE FROM players WHERE id = ?').bind(existing.id).run();
           const state = await readFullState(env.DB);
+          const updatedSession = state.sessions.find((s) => s.id === session.id);
+          if (updatedSession) {
+            maybeNotifyRailwayBot({
+              request,
+              env,
+              ctx,
+              text: `👋 [網頁同步] *${cleanName}* 已退出 *${updatedSession.dateKey} (${updatedSession.weekday})*。\n\n${formatSessionBlock(updatedSession)}`,
+            });
+          }
           return jsonResponse({
             ok: true,
             state,
@@ -549,10 +609,23 @@ export default {
             ).bind(dst.id, srcPlayer.name, nextNote, new Date().toISOString()),
           ]);
 
+          const becameFull = dstPlayers.length + 1 === Number(dst.max_players);
           const state = await readFullState(env.DB);
+          const toSession = state.sessions.find((s) => s.id === dst.id);
+          if (toSession) {
+            const fullTag = becameFull
+              ? `\n🎉 *${toSession.dateKey} 滿 ${toSession.maxPlayers} 人成團啦！*`
+              : '';
+            maybeNotifyRailwayBot({
+              request,
+              env,
+              ctx,
+              text: `🔄 [網頁同步] *${cleanName}* 由 *${src.date_key}* 轉場到 *${toSession.dateKey}*！${fullTag}\n\n${formatSessionBlock(toSession)}`,
+            });
+          }
           return jsonResponse({
             ok: true,
-            becameFull: dstPlayers.length + 1 === Number(dst.max_players),
+            becameFull,
             state,
             whatsappText: formatAllSessions(state, siteUrl),
           });
