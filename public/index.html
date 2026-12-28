@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Everbiu BG 約戰交流區 — 桌游约局预约看板</title>
+  <meta name="description" content="WhatsApp 桌游群组专用在线约局看板：随时查看可开局日期、剩余空位、一键加入、转场与分享最新名单到群组。" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🎲</div>
+        <div class="brand-text">
+          <h1 id="groupNameHeading">Everbiu BG 約戰交流區</h1>
+          <p class="subtitle">在线浏览可开局日期、一键报名与转场</p>
+        </div>
+      </div>
+
+      <div class="identity-bar">
+        <label class="identity-input-wrap" for="playerNameInput">
+          <span class="identity-label">你的群组昵称</span>
+          <input
+            id="playerNameInput"
+            type="text"
+            maxlength="32"
+            placeholder="例如：Wayne / KY"
+            autocomplete="nickname"
+          />
+        </label>
+        <button id="refreshBtn" type="button" class="btn btn-ghost" title="刷新最新名单">
+          ↻ 刷新
+        </button>
+        <button id="openCreateBtn" type="button" class="btn btn-primary">
+          ＋ 开新局
+        </button>
+      </div>
+    </header>
+
+    <!-- Error / Setup Notice Banner -->
+    <div id="setupBanner" class="banner banner-error hidden" role="alert"></div>
+
+    <!-- Primary Navigation -->
+    <nav class="tab-bar" aria-label="主要功能分页">
+      <button type="button" class="tab-btn active" data-tab="sessions">📅 开局预约</button>
+      <button type="button" class="tab-btn" data-tab="venue">📍 场地与规则</button>
+      <button type="button" class="tab-btn" data-tab="share">📋 分享到 WhatsApp</button>
+    </nav>
+
+    <!-- TAB 1: Sessions -->
+    <main id="tabSessions" class="tab-panel">
+      <section class="controls-row" aria-label="统计与筛选">
+        <div id="statsSummary" class="stats-pills"></div>
+        <div class="filter-group" role="group" aria-label="筛选开局状态">
+          <button type="button" class="filter-btn active" data-filter="all">全部</button>
+          <button type="button" class="filter-btn" data-filter="open">尚有空位</button>
+          <button type="button" class="filter-btn" data-filter="full">已成团</button>
+        </div>
+      </section>
+
+      <section id="sessionsGrid" class="sessions-grid" aria-live="polite">
+        <div class="empty-state">正在加载开局名单…</div>
+      </section>
+    </main>
+
+    <!-- TAB 2: Venue & Rules -->
+    <section id="tabVenue" class="tab-panel hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>📍 固定场地与约局规则</h2>
+            <p class="muted">新人进群点开即可查看地点、收费与规则，修改后全群同步更新。</p>
+          </div>
+          <button id="toggleEditVenueBtn" type="button" class="btn btn-ghost">✏️ 编辑资讯</button>
+        </div>
+
+        <div id="venueReadView" class="venue-read"></div>
+
+        <form id="venueEditForm" class="stack-form hidden">
+          <div class="field">
+            <label for="venueGroupNameInput">群组名称</label>
+            <input id="venueGroupNameInput" type="text" required />
+          </div>
+          <div class="field">
+            <label for="venueLocationInput">🏠 场地地点 / 交通指引</label>
+            <input id="venueLocationInput" type="text" required />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="venueFeeInput">💰 收费参考</label>
+              <input id="venueFeeInput" type="text" required />
+            </div>
+            <div class="field">
+              <label for="venueHoursInput">🕒 常见开局时间</label>
+              <input id="venueHoursInput" type="text" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="venueRulesInput">📋 约局规则（每行一条）</label>
+            <textarea id="venueRulesInput" rows="4"></textarea>
+          </div>
+          <div class="form-actions">
+            <button id="cancelEditVenueBtn" type="button" class="btn btn-ghost">取消</button>
+            <button type="submit" class="btn btn-primary">保存并同步给全群</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: Share to WhatsApp -->
+    <section id="tabShare" class="tab-panel hidden">
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>📋 一键同步回 WhatsApp 群组</h2>
+            <p class="muted">已自动整理最新人数与空位，复制或点「直接转发」即可贴回群里，再也不怕手动改漏名字。</p>
+          </div>
+          <div class="share-actions">
+            <button id="copyWhatsappBtn" type="button" class="btn btn-ghost">📋 复制名单</button>
+            <a id="openWhatsappLink" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+              💬 转发到 WhatsApp
+            </a>
+          </div>
+        </div>
+        <pre id="whatsappPreview" class="whatsapp-preview"></pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: Join / Edit Note -->
+  <div id="joinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="joinModalTitle">加入开局</h3>
+        <button type="button" class="icon-close" data-close-modal="joinModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="joinForm" class="stack-form">
+        <input id="joinDateHidden" type="hidden" />
+        <p class="muted">报名昵称：<strong id="joinPlayerDisplay"></strong></p>
+        <div class="field">
+          <label for="joinNoteInput">到达时间或想玩的桌游备注（选填）</label>
+          <input id="joinNoteInput" type="text" maxlength="40" placeholder="例如：19:00 或 19:30 想玩 Catan" />
+        </div>
+        <div class="chip-row">
+          <button type="button" class="chip" data-note-preset="19:00">19:00</button>
+          <button type="button" class="chip" data-note-preset="19:30">19:30</button>
+          <button type="button" class="chip" data-note-preset="20:00">20:00</button>
+          <button type="button" class="chip" data-note-preset="全日都可以">全日都可以</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="joinModal">取消</button>
+          <button type="submit" class="btn btn-primary">确认报名</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Switch Session -->
+  <div id="switchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="switchModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="switchModalTitle">🔄 一键转场</h3>
+        <button type="button" class="icon-close" data-close-modal="switchModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="switchForm" class="stack-form">
+        <input id="switchFromHidden" type="hidden" />
+        <p id="switchDesc" class="muted"></p>
+        <div class="field">
+          <label for="switchTargetSelect">选择要转去的日期（仅显示尚有空位）</label>
+          <select id="switchTargetSelect" required></select>
+        </div>
+        <div class="field">
+          <label for="switchNoteInput">新备注（留空则保留原本备注）</label>
+          <input id="switchNoteInput" type="text" maxlength="40" placeholder="例如：19:30" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="switchModal">取消</button>
+          <button type="submit" class="btn btn-primary">确认转场</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Create Session -->
+  <div id="createModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="createModalTitle">🆕 发起新开局</h3>
+        <button type="button" class="icon-close" data-close-modal="createModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="createForm" class="stack-form">
+        <div class="field-row">
+          <div class="field">
+            <label for="createDateInput">开局日期</label>
+            <input id="createDateInput" type="date" required />
+          </div>
+          <div class="field">
+            <label for="createMaxInput">人数上限</label>
+            <input id="createMaxInput" type="number" min="2" max="20" value="4" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="createTitleInput">游戏名称 / 主题（选填）</label>
+          <input id="createTitleInput" type="text" maxlength="40" placeholder="例如：血染钟楼 / 璀璨宝石 / 自由约" />
+        </div>
+        <div class="field">
+          <label for="createHostNoteInput">你的到达时间备注（选填）</label>
+          <input id="createHostNoteInput" type="text" maxlength="40" placeholder="例如：19:00" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="createModal">取消</button>
+          <button type="submit" class="btn btn-primary">建立开局</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
