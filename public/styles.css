@@ -8,6 +8,9 @@
   --primary: #0f766e;
   --primary-hover: #0b5d57;
   --primary-soft: #e6f4f1;
+  --gold-soft: #fef9c3;
+  --gold-border: #fde047;
+  --gold-text: #854d0e;
   --success: #15803d;
   --success-soft: #dcfce7;
   --warning: #b45309;
@@ -94,7 +97,8 @@ body {
   gap: 8px;
 }
 
-.identity-input-wrap {
+.identity-input-wrap,
+.identity-select-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -110,15 +114,20 @@ body {
   white-space: nowrap;
 }
 
-.identity-input-wrap input {
+.identity-input-wrap input,
+.identity-select-wrap select {
   border: none;
   outline: none;
   background: transparent;
-  width: 125px;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text);
+}
+
+.identity-select-wrap select {
+  max-width: 195px;
+  cursor: pointer;
 }
 
 /* Buttons */
@@ -137,6 +146,12 @@ body {
   text-decoration: none;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
   white-space: nowrap;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  border-radius: 8px;
 }
 
 .btn:active {
@@ -267,6 +282,13 @@ body {
   font-weight: 600;
 }
 
+.stat-pill.gold {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
 .filter-group {
   display: inline-flex;
   background: var(--surface);
@@ -293,7 +315,31 @@ body {
   color: var(--primary);
 }
 
-/* Sessions Grid */
+.match-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  min-width: 190px;
+}
+
+.search-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+/* Sessions & Matches Grid */
 .sessions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -338,6 +384,19 @@ body {
   color: var(--muted);
 }
 
+.match-game-title {
+  margin: 4px 0 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.match-meta-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
 .status-badge {
   font-size: 0.75rem;
   font-weight: 700;
@@ -355,6 +414,20 @@ body {
   color: var(--warning);
 }
 
+.status-badge.match-id {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.icon-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.icon-btn,
 .icon-delete {
   border: none;
   background: transparent;
@@ -363,6 +436,11 @@ body {
   padding: 4px 6px;
   border-radius: 6px;
   font-size: 0.9rem;
+}
+
+.icon-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .icon-delete:hover {
@@ -401,7 +479,7 @@ body {
   background: var(--success);
 }
 
-/* Slots */
+/* Slots & Match Result Rows */
 .slots-list {
   display: flex;
   flex-direction: column;
@@ -424,6 +502,11 @@ body {
 .slot-row.is-me {
   background: var(--primary-soft);
   border-color: rgba(15, 118, 110, 0.35);
+}
+
+.slot-row.is-winner {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
 }
 
 .slot-row.is-empty {
@@ -465,6 +548,24 @@ body {
   background: #eceae4;
   color: var(--text);
   flex-shrink: 0;
+}
+
+.score-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.slot-row.is-winner .score-pill {
+  background: #fff;
+  border-color: #facc15;
+  color: var(--gold-text);
 }
 
 .card-actions {
@@ -612,6 +713,46 @@ body {
   gap: 10px;
 }
 
+.players-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-players-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.match-player-row {
+  display: grid;
+  grid-template-columns: 1fr 100px 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.remove-row-btn {
+  width: 32px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.remove-row-btn:hover {
+  background: var(--danger-soft);
+  border-color: #f4c7c7;
+  color: var(--danger);
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -660,6 +801,10 @@ body {
   border-radius: var(--radius-lg);
   padding: 18px;
   box-shadow: var(--shadow-lg);
+}
+
+.modal-card-wide {
+  max-width: 480px;
 }
 
 .modal-head {
@@ -714,6 +859,61 @@ body {
   box-shadow: var(--shadow-lg);
 }
 
+.two-col-panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.info-note {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid rgba(15, 118, 110, 0.25);
+  color: var(--text);
+  font-size: 0.84rem;
+  margin-bottom: 14px;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.inline-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-hint {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.phone-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+@media (min-width: 820px) {
+  .two-col-panels {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
 @media (max-width: 600px) {
   .top-header {
     align-items: stretch;
@@ -721,14 +921,21 @@ body {
   .identity-bar {
     width: 100%;
   }
-  .identity-input-wrap {
+  .identity-input-wrap,
+  .identity-select-wrap {
     flex: 1;
   }
-  .identity-input-wrap input {
+  .identity-select-wrap select {
+    max-width: none;
     width: 100%;
-    min-width: 80px;
   }
   .field-row {
     flex-direction: column;
+  }
+  .match-toolbar {
+    width: 100%;
+  }
+  .search-input {
+    flex: 1;
   }
 }

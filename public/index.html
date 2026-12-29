@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Everbiu BG 約戰交流區 — 桌遊約局預約看板</title>
-  <meta name="description" content="WhatsApp 桌遊群組專用線上約局看板：隨時瀏覽可開局日期、剩餘空位、一鍵加入、轉場與分享最新名單到群組。" />
+  <title>Everbiu BG 約戰交流區 — 桌遊預約、遊戲庫與對局紀錄系統</title>
+  <meta name="description" content="WhatsApp 桌遊群組專用線上看板：開局預約、遊戲資料庫、WhatsApp 電話成員資料庫與網頁版對局戰績記錄。" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -15,23 +15,25 @@
         <div class="brand-mark" aria-hidden="true">🎲</div>
         <div class="brand-text">
           <h1 id="groupNameHeading">Everbiu BG 約戰交流區</h1>
-          <p class="subtitle">線上瀏覽可開局日期、一鍵報名與轉場</p>
+          <p class="subtitle">開局預約・遊戲資料庫・群組電話人員庫・網頁記局</p>
         </div>
       </div>
 
       <div class="identity-bar">
-        <label class="identity-input-wrap" for="playerNameInput">
-          <span class="identity-label">你的群組暱稱</span>
-          <input
-            id="playerNameInput"
-            type="text"
-            maxlength="32"
-            placeholder="例如：Wayne / KY"
-            autocomplete="nickname"
-          />
+        <label class="identity-select-wrap" for="currentMemberSelect">
+          <span class="identity-label">你的身分</span>
+          <select id="currentMemberSelect">
+            <option value="">選擇群組成員…</option>
+          </select>
         </label>
-        <button id="refreshBtn" type="button" class="btn btn-ghost" title="重新整理最新名單">
+        <button id="quickAddSelfBtn" type="button" class="btn btn-ghost" title="以 WhatsApp 電話登記新成員">
+          ＋ 登記電話
+        </button>
+        <button id="refreshBtn" type="button" class="btn btn-ghost" title="重新整理最新資料">
           ↻ 更新
+        </button>
+        <button id="openMatchBtnTop" type="button" class="btn btn-ghost">
+          🏆 網頁記局
         </button>
         <button id="openCreateBtn" type="button" class="btn btn-primary">
           ＋ 開新局
@@ -45,8 +47,10 @@
     <!-- Primary Navigation -->
     <nav class="tab-bar" aria-label="主要功能分頁">
       <button type="button" class="tab-btn active" data-tab="sessions">📅 開局預約</button>
-      <button type="button" class="tab-btn" data-tab="venue">📍 場地與規則</button>
-      <button type="button" class="tab-btn" data-tab="share">📋 分享到 WhatsApp</button>
+      <button type="button" class="tab-btn" data-tab="matches">🏆 對局紀錄</button>
+      <button type="button" class="tab-btn" data-tab="games">🎲 遊戲資料庫</button>
+      <button type="button" class="tab-btn" data-tab="members">👥 人員資料庫</button>
+      <button type="button" class="tab-btn" data-tab="venue">📍 場地與分享</button>
     </nav>
 
     <!-- TAB 1: Sessions -->
@@ -65,66 +69,134 @@
       </section>
     </main>
 
-    <!-- TAB 2: Venue & Rules -->
-    <section id="tabVenue" class="tab-panel hidden">
-      <div class="panel-card">
-        <div class="panel-head">
-          <div>
-            <h2>📍 固定場地與約局規則</h2>
-            <p class="muted">新人進群點開即可查看地點、收費與規則，修改後全群同步更新。</p>
-          </div>
-          <button id="toggleEditVenueBtn" type="button" class="btn btn-ghost">✏️ 編輯資訊</button>
+    <!-- TAB 2: Match Records (網頁版專屬記局) -->
+    <section id="tabMatches" class="tab-panel hidden">
+      <div class="controls-row" aria-label="對局統計與搜尋">
+        <div id="matchStatsSummary" class="stats-pills"></div>
+        <div class="match-toolbar">
+          <input
+            id="matchSearchInput"
+            type="search"
+            class="search-input"
+            placeholder="搜尋遊戲、玩家、電話或日期…"
+            aria-label="搜尋對局紀錄"
+          />
+          <button id="openMatchBtn" type="button" class="btn btn-primary">
+            ＋ 記錄對局
+          </button>
         </div>
+      </div>
 
-        <div id="venueReadView" class="venue-read"></div>
-
-        <form id="venueEditForm" class="stack-form hidden">
-          <div class="field">
-            <label for="venueGroupNameInput">群組名稱</label>
-            <input id="venueGroupNameInput" type="text" required />
-          </div>
-          <div class="field">
-            <label for="venueLocationInput">🏠 場地地點 / 交通指引</label>
-            <input id="venueLocationInput" type="text" required />
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="venueFeeInput">💰 收費參考</label>
-              <input id="venueFeeInput" type="text" required />
-            </div>
-            <div class="field">
-              <label for="venueHoursInput">🕒 常見開局時間</label>
-              <input id="venueHoursInput" type="text" required />
-            </div>
-          </div>
-          <div class="field">
-            <label for="venueRulesInput">📋 約局規則（每行一條）</label>
-            <textarea id="venueRulesInput" rows="4"></textarea>
-          </div>
-          <div class="form-actions">
-            <button id="cancelEditVenueBtn" type="button" class="btn btn-ghost">取消</button>
-            <button type="submit" class="btn btn-primary">儲存並同步給全群</button>
-          </div>
-        </form>
+      <div id="matchesGrid" class="sessions-grid" aria-live="polite">
+        <div class="empty-state">正在載入對局紀錄…</div>
       </div>
     </section>
 
-    <!-- TAB 3: Share to WhatsApp -->
-    <section id="tabShare" class="tab-panel hidden">
-      <div class="panel-card">
-        <div class="panel-head">
-          <div>
-            <h2>📋 一鍵同步回 WhatsApp 群組</h2>
-            <p class="muted">已自動整理最新人數與空位，複製或點「直接轉發」即可貼回群組，再也不怕手動改漏名字。</p>
-          </div>
-          <div class="share-actions">
-            <button id="copyWhatsappBtn" type="button" class="btn btn-ghost">📋 複製名單</button>
-            <a id="openWhatsappLink" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
-              💬 轉發到 WhatsApp
-            </a>
-          </div>
+    <!-- TAB 3: Games Database (遊戲資料庫) -->
+    <section id="tabGames" class="tab-panel hidden">
+      <div class="controls-row">
+        <div id="gamesStatsSummary" class="stats-pills"></div>
+        <div class="match-toolbar">
+          <input
+            id="gameSearchInput"
+            type="search"
+            class="search-input"
+            placeholder="搜尋遊戲名稱或分類…"
+            aria-label="搜尋遊戲資料庫"
+          />
+          <button id="openAddGameBtn" type="button" class="btn btn-primary">
+            ＋ 新增遊戲
+          </button>
         </div>
-        <pre id="whatsappPreview" class="whatsapp-preview"></pre>
+      </div>
+
+      <div id="gamesGrid" class="sessions-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB 4: Members Database (參與人員資料庫 — 以 WhatsApp 群組電話為基準) -->
+    <section id="tabMembers" class="tab-panel hidden">
+      <div class="controls-row">
+        <div id="membersStatsSummary" class="stats-pills"></div>
+        <div class="match-toolbar">
+          <input
+            id="memberSearchInput"
+            type="search"
+            class="search-input"
+            placeholder="搜尋暱稱或電話號碼…"
+            aria-label="搜尋參與人員資料庫"
+          />
+          <button id="openAddMemberBtn" type="button" class="btn btn-primary">
+            ＋ 新增／更新成員
+          </button>
+        </div>
+      </div>
+
+      <div class="info-note">
+        📱 <strong>電話基準說明</strong>：人員資料庫以 WhatsApp 群組內的<strong>電話號碼</strong>為唯一基準識別；當 Railway WhatsApp Bot 連線至群組時會自動同步成員電話，你亦可在此手動編輯成員暱稱或補登電話。
+      </div>
+
+      <div id="membersGrid" class="sessions-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- TAB 5: Venue & WhatsApp Share -->
+    <section id="tabVenue" class="tab-panel hidden">
+      <div class="two-col-panels">
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>📍 固定場地與約局規則</h2>
+              <p class="muted">修改後全群與 WhatsApp Bot 的 <code>/地點</code> 指令即時同步更新。</p>
+            </div>
+            <button id="toggleEditVenueBtn" type="button" class="btn btn-ghost">✏️ 編輯資訊</button>
+          </div>
+
+          <div id="venueReadView" class="venue-read"></div>
+
+          <form id="venueEditForm" class="stack-form hidden">
+            <div class="field">
+              <label for="venueGroupNameInput">群組名稱</label>
+              <input id="venueGroupNameInput" type="text" required />
+            </div>
+            <div class="field">
+              <label for="venueLocationInput">🏠 場地地點 / 交通指引</label>
+              <input id="venueLocationInput" type="text" required />
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="venueFeeInput">💰 收費參考</label>
+                <input id="venueFeeInput" type="text" required />
+              </div>
+              <div class="field">
+                <label for="venueHoursInput">🕒 常見開局時間</label>
+                <input id="venueHoursInput" type="text" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="venueRulesInput">📋 約局規則（每行一條）</label>
+              <textarea id="venueRulesInput" rows="4"></textarea>
+            </div>
+            <div class="form-actions">
+              <button id="cancelEditVenueBtn" type="button" class="btn btn-ghost">取消</button>
+              <button type="submit" class="btn btn-primary">儲存並同步給全群</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>📋 分享最新約局名單到 WhatsApp</h2>
+              <p class="muted">一鍵複製或直接轉發整齊開局名單回群組。</p>
+            </div>
+            <div class="share-actions">
+              <button id="copyWhatsappBtn" type="button" class="btn btn-ghost">📋 複製名單</button>
+              <a id="openWhatsappLink" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                💬 轉發到 WhatsApp
+              </a>
+            </div>
+          </div>
+          <pre id="whatsappPreview" class="whatsapp-preview"></pre>
+        </div>
       </div>
     </section>
   </div>
@@ -138,7 +210,7 @@
       </div>
       <form id="joinForm" class="stack-form">
         <input id="joinDateHidden" type="hidden" />
-        <p class="muted">報名暱稱：<strong id="joinPlayerDisplay"></strong></p>
+        <p class="muted">報名成員：<strong id="joinPlayerDisplay"></strong></p>
         <div class="field">
           <label for="joinNoteInput">到達時間或想玩的桌遊備註（選填）</label>
           <input id="joinNoteInput" type="text" maxlength="40" placeholder="例如：19:00 或 19:30 想玩 Catan" />
@@ -202,8 +274,9 @@
           </div>
         </div>
         <div class="field">
-          <label for="createTitleInput">遊戲名稱 / 主題（選填）</label>
-          <input id="createTitleInput" type="text" maxlength="40" placeholder="例如：血染鐘樓 / 璀璨寶石 / 自由約" />
+          <label for="createTitleInput">預計遊戲 / 主題（選填）</label>
+          <input id="createTitleInput" type="text" maxlength="40" list="gamesDatalist" placeholder="可輸入或選擇遊戲庫名稱" />
+          <datalist id="gamesDatalist"></datalist>
         </div>
         <div class="field">
           <label for="createHostNoteInput">你的到達時間備註（選填）</label>
@@ -212,6 +285,123 @@
         <div class="form-actions">
           <button type="button" class="btn btn-ghost" data-close-modal="createModal">取消</button>
           <button type="submit" class="btn btn-primary">建立開局</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Record Match (網頁版專屬記局：對應遊戲資料庫 ＋ 群組電話人員資料庫) -->
+  <div id="matchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="matchModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <h3 id="matchModalTitle">🏆 記錄對局戰績（網頁版專屬）</h3>
+        <button type="button" class="icon-close" data-close-modal="matchModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="matchForm" class="stack-form">
+        <div class="field">
+          <label for="matchFromSessionSelect">快速從已預約開局帶入名單（選填）</label>
+          <select id="matchFromSessionSelect">
+            <option value="">— 手動從人員資料庫選取 —</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="matchDateInput">📅 對局日期</label>
+            <input id="matchDateInput" type="date" required />
+          </div>
+          <div class="field">
+            <div class="players-header">
+              <label for="matchGameSelect">🎲 對局遊戲（對應遊戲庫）</label>
+              <button id="inlineAddGameBtn" type="button" class="link-btn">＋ 新增遊戲</button>
+            </div>
+            <select id="matchGameSelect" required></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="players-header">
+            <label>👥 參與人員（對應群組電話庫）與分數</label>
+            <div class="inline-btn-group">
+              <button id="inlineAddMemberBtn" type="button" class="link-btn">＋ 登記新電話</button>
+              <button id="addMatchPlayerRowBtn" type="button" class="btn btn-ghost btn-xs">＋ 新增人員列</button>
+            </div>
+          </div>
+          <div id="matchPlayersContainer" class="match-players-rows"></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="matchModal">取消</button>
+          <button type="submit" class="btn btn-primary">儲存對局紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Game in Games Database -->
+  <div id="gameModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="gameModalTitle">🎲 新增遊戲至遊戲庫</h3>
+        <button type="button" class="icon-close" data-close-modal="gameModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="gameForm" class="stack-form">
+        <input id="gameIdHidden" type="hidden" />
+        <div class="field">
+          <label for="gameNameInput">遊戲名稱</label>
+          <input id="gameNameInput" type="text" maxlength="60" required placeholder="例如：卡坦島 Catan" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="gameMinInput">建議最少人數</label>
+            <input id="gameMinInput" type="number" min="1" max="30" value="2" required />
+          </div>
+          <div class="field">
+            <label for="gameMaxInput">建議最多人數</label>
+            <input id="gameMaxInput" type="number" min="1" max="30" value="4" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="gameRuleSelect">勝負計分規則</label>
+            <select id="gameRuleSelect">
+              <option value="highest">最高分勝出（預設）</option>
+              <option value="lowest">最低分勝出（如牛頭王）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="gameCategoryInput">分類 / 備註（選填）</label>
+            <input id="gameCategoryInput" type="text" maxlength="30" placeholder="例如：策略 / 派對 / 陣營" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="gameModal">取消</button>
+          <button type="submit" class="btn btn-primary">儲存至遊戲庫</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Member in Phone-keyed Members Database -->
+  <div id="memberModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="memberModalTitle">👥 新增／更新群組人員</h3>
+        <button type="button" class="icon-close" data-close-modal="memberModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="memberForm" class="stack-form">
+        <div class="field">
+          <label for="memberPhoneInput">📱 WhatsApp 電話號碼（唯一基準）</label>
+          <input id="memberPhoneInput" type="tel" maxlength="24" required placeholder="例如：91234567 或 +852 9123 4567" />
+          <span class="field-hint">香港 8 位手機號碼會自動標準化為 +852 格式；其他地區請連同國碼輸入（如 +886...）。</span>
+        </div>
+        <div class="field">
+          <label for="memberNameInput">群組暱稱 / 顯示名稱</label>
+          <input id="memberNameInput" type="text" maxlength="32" required placeholder="例如：Wayne / Allan Koh" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="memberModal">取消</button>
+          <button type="submit" class="btn btn-primary">儲存至人員資料庫</button>
         </div>
       </form>
     </div>
