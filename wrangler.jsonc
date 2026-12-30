@@ -12,7 +12,7 @@
       "binding": "DB",
       "database_name": "everbiu-bg-db",
       // ⚠️ 部署前請將下方 database_id 替換為你在 Cloudflare 控制台新建 D1 資料庫後取得的 ID
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+      "database_id": "d017bee9-3d0f-42ef-927c-f1e38919cd0a"
     }
   ],
   "vars": {
