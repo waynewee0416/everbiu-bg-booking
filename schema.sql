@@ -25,14 +25,17 @@ CREATE TABLE IF NOT EXISTS players (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_players_session_name
   ON players (session_id, lower(name));
 
--- 遊戲資料庫
+-- 遊戲資料庫（支援手動管理及 BoardGameGeek 已擁有主遊戲同步）
 CREATE TABLE IF NOT EXISTS games (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL UNIQUE,                  -- 遊戲名稱
-  min_players INTEGER NOT NULL DEFAULT 2,     -- 建議最少人數
-  max_players INTEGER NOT NULL DEFAULT 4,     -- 建議最多人數
+  name TEXT NOT NULL UNIQUE,                    -- 遊戲名稱
+  min_players INTEGER NOT NULL DEFAULT 2,       -- 建議最少人數
+  max_players INTEGER NOT NULL DEFAULT 4,       -- 建議最多人數
   scoring_rule TEXT NOT NULL DEFAULT 'highest', -- 'highest' (高分勝) 或 'lowest' (低分勝)
-  category TEXT NOT NULL DEFAULT '',          -- 類型或備註
+  category TEXT NOT NULL DEFAULT '',            -- 類型或備註
+  bgg_id INTEGER UNIQUE,                        -- BoardGameGeek 遊戲唯一 ID（自動去重用）
+  thumbnail TEXT NOT NULL DEFAULT '',           -- BGG 封面縮圖網址
+  year_published INTEGER,                       -- 出版年份
   created_at TEXT NOT NULL
 );
 
@@ -45,13 +48,14 @@ CREATE TABLE IF NOT EXISTS members (
   updated_at TEXT NOT NULL
 );
 
--- 對局紀錄（必須對應 games 資料庫內的 game_id）
+-- 對局紀錄（必須對應 games 資料庫內的 game_id，並支援可選填的擴充／備註欄）
 CREATE TABLE IF NOT EXISTS matches (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   iso_date TEXT NOT NULL,                     -- 例如 2026-12-28
   date_key TEXT NOT NULL,                     -- 例如 28/12
   weekday TEXT NOT NULL,                      -- 例如 星期一
   game_id INTEGER NOT NULL,                   -- 對應 games(id)
+  game_note TEXT NOT NULL DEFAULT '',         -- 可選填：遊玩擴充或其他對局備註
   recorded_by TEXT NOT NULL DEFAULT '群友',
   created_at TEXT NOT NULL,
   FOREIGN KEY (game_id) REFERENCES games(id)

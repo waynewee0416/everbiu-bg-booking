@@ -222,10 +222,11 @@ test('supports Games DB, WhatsApp Phone Members DB, FK protection, and Web-only 
   });
   assert.equal(dupPhone.status, 400);
 
-  // 4c. Record a lowest-score-wins game (gameId=6: 牛頭王 6 nimmt!) and verify ranking & winner crown
+  // 4c. Record a lowest-score-wins game (gameId=6: 牛頭王 6 nimmt!) with optional gameNote (expansion/notes)
   const lowWinMatch = await req(env, '/api/matches', 'POST', {
     rawDate: '2026-12-29',
     gameId: 6,
+    gameNote: '25 週年紀念版（含特殊牛頭牌）',
     recordedBy: 'KY',
     results: [
       { memberPhone: '85291234502', score: 19 },
@@ -235,6 +236,7 @@ test('supports Games DB, WhatsApp Phone Members DB, FK protection, and Web-only 
   });
   assert.equal(lowWinMatch.status, 200);
   assert.equal(lowWinMatch.data.match.gameName, '牛頭王 6 nimmt!');
+  assert.equal(lowWinMatch.data.match.gameNote, '25 週年紀念版（含特殊牛頭牌）');
   assert.equal(lowWinMatch.data.match.scoringRule, 'lowest');
   assert.equal(lowWinMatch.data.match.results[0].memberPhone, '85295558811');
   assert.equal(lowWinMatch.data.match.results[0].name, '阿謙 Him');
@@ -267,4 +269,88 @@ test('supports Games DB, WhatsApp Phone Members DB, FK protection, and Web-only 
   });
   assert.equal(venueUpd.status, 200);
   assert.equal(venueUpd.data.state.venueInfo.location, '旺角好景商業中心 1502 室');
+});
+
+test('syncs BGG owned base games via XML API2 (with 202 retry & Cron) and BGG CSV import', async () => {
+  resetSchemaCacheForTests();
+  const mockXml = `<?xml version="1.0" encoding="utf-8"?>
+  <items totalitems="3">
+    <item objecttype="thing" objectid="224517" subtype="boardgame">
+      <name>Brass: Birmingham</name>
+      <yearpublished>2018</yearpublished>
+      <thumbnail>https://cf.geekdo-images.com/brass.jpg</thumbnail>
+      <stats minplayers="2" maxplayers="4"></stats>
+      <status own="1" />
+    </item>
+    <item objecttype="thing" objectid="999001" subtype="boardgameexpansion">
+      <name>Catan: Seafarers</name>
+      <status own="1" />
+    </item>
+    <item objecttype="thing" objectid="342942" subtype="boardgame">
+      <name>Ark Nova</name>
+      <status own="0" />
+    </item>
+  </items>`;
+
+  let fetchCalls = 0;
+  let capturedUrl = '';
+  let capturedAuth = '';
+  const fakeBggFetch = async (url, init) => {
+    fetchCalls += 1;
+    capturedUrl = String(url);
+    capturedAuth = init?.headers?.Authorization || '';
+    if (fetchCalls === 1) {
+      return new Response('<message>Queued</message>', { status: 202 });
+    }
+    return new Response(mockXml, { status: 200 });
+  };
+
+  const env = {
+    DB: createMockD1(),
+    BGG_USERNAME: 'hkwayne1984',
+    BGG_API_TOKEN: 'test-bgg-token-123',
+    __BGG_FETCH__: fakeBggFetch,
+    __BGG_RETRY_DELAY_MS__: 0,
+  };
+
+  // 1. Manual POST /api/games/sync-bgg retries 202 -> 200 and imports ONLY owned base games
+  const syncRes = await req(env, '/api/games/sync-bgg', 'POST', {});
+  assert.equal(syncRes.status, 200);
+  assert.equal(fetchCalls, 2);
+  assert.match(capturedUrl, /username=hkwayne1984/);
+  assert.match(capturedUrl, /own=1/);
+  assert.match(capturedUrl, /excludesubtype=boardgameexpansion/);
+  assert.equal(capturedAuth, 'Bearer test-bgg-token-123');
+  assert.equal(syncRes.data.syncMeta.totalFetched, 1);
+  const brass = syncRes.data.state.games.find((g) => g.bggId === 224517);
+  assert.ok(brass);
+  assert.equal(brass.name, 'Brass: Birmingham');
+  assert.equal(brass.yearPublished, 2018);
+  assert.equal(syncRes.data.state.games.some((g) => g.name.includes('Seafarers')), false);
+  assert.equal(syncRes.data.state.games.some((g) => g.name === 'Ark Nova'), false);
+
+  // 2. Cloudflare Cron Trigger (scheduled) runs cleanly without duplicating existing bggId
+  await worker.scheduled({}, env, null);
+  const afterCron = await req(env, '/api/state');
+  const brassMatches = afterCron.data.state.games.filter((g) => g.bggId === 224517);
+  assert.equal(brassMatches.length, 1);
+
+  // 3. Tokenless BGG CSV import filters owned base games only and ignores expansions / wishlist
+  const sampleCsv = [
+    'objectname,objectid,own,itemtype,minplayers,maxplayers,yearpublished',
+    '"Dune: Imperium",316554,1,standalone,1,4,2020',
+    '"Dune: Imperium - Rise of Ix",342031,1,expansion,1,4,2022',
+    '"Gloomhaven",174430,0,standalone,1,4,2017',
+  ].join('\n');
+
+  const csvRes = await req(env, '/api/games/import-bgg-csv', 'POST', {
+    username: 'hkwayne1984',
+    csvText: sampleCsv,
+  });
+  assert.equal(csvRes.status, 200);
+  assert.equal(csvRes.data.syncMeta.totalFetched, 1);
+  assert.equal(csvRes.data.syncMeta.lastMethod, 'csv');
+  assert.ok(csvRes.data.state.games.some((g) => g.bggId === 316554 && g.name === 'Dune: Imperium'));
+  assert.equal(csvRes.data.state.games.some((g) => g.bggId === 342031), false);
+  assert.equal(csvRes.data.state.games.some((g) => g.bggId === 174430), false);
 });

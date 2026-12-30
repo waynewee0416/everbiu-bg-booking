@@ -90,6 +90,11 @@ everbiu-bg-cloudflare/
 
 ## 後續更新與進階功能
 
+- **📚 BoardGameGeek（BGG）收藏自動同步（僅「已擁有（Owned）」的主遊戲）**：
+  - `wrangler.jsonc` 已預設帳號 `BGG_USERNAME = "hkwayne1984"` 與每日自動排程（Cron `0 20 * * *`，即香港時間每日凌晨 04:00），系統只會抓取「已擁有（`own=1`）」且排除擴充（`excludesubtype=boardgameexpansion`）的主遊戲，並以 `bgg_id` 自動去重更新，絕不破壞既有對局戰績與高低分設定。
+  - **啟用每日自動同步**：登入 BGG 前往 [boardgamegeek.com/applications](https://boardgamegeek.com/applications) 免費登記非商業個人應用 → 獲批後產生 Bearer Token → 在 Cloudflare Worker 的 **Settings → Variables and Secrets** 新增 Secret `BGG_API_TOKEN` 即可啟用每日自動同步及網頁「🔄 同步 BGG 已擁有主遊戲」按鈕。
+  - **免 Token 即時匯入（等待審批期間可用）**：在 BGG 收藏頁下載 `collection.csv`，直接於網頁版「🎲 遊戲資料庫」點擊「**📄 匯入 BGG CSV（免 Token）**」即可一秒匯入全部已擁有主遊戲。
+- **🧩 記錄對局支援可選填「擴充／備註」欄**：於網頁版記局選擇主遊戲後，可直接在下方「擴充／備註（選填）」填入該場遊玩的擴充（例如：海員擴充、5–6 人擴充）或其他對局說明，系統會同步顯示於網頁戰績卡及 WhatsApp `/戰績` 查詢結果。
 - **與 Railway WhatsApp Bot 自動同步群組電話**：在 Railway Bot 設定 `CLOUDFLARE_API_URL` 指向此 Cloudflare 網址後，Bot 會透過 `POST /api/members/sync` 自動將 WhatsApp 群組內的成員電話同步進 D1 人員資料庫。
 - **自動更新**：日後只要修改 GitHub 倉庫裡的程式碼並 Push，Cloudflare 會自動重新部署。
 - **自訂網域（選配）**：如果日後買了網域並託管於 Cloudflare，可在 Worker 的 **Settings → Domains & Routes** 綁定自己的短網址（例如 `bg.yourdomain.com`）。

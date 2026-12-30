@@ -1,6 +1,7 @@
 const WEEKDAYS_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
 const DEFAULT_GROUP_NAME = 'Everbiu BG 約戰交流區';
+const DEFAULT_BGG_USERNAME = 'hkwayne1984';
 
 const DEFAULT_VENUE_INFO = {
   location: '旺角／油麻地 Party Room（點上方「場地與規則」即可隨時更新實際地址）',
@@ -141,6 +142,9 @@ export function formatMatchBlock(match) {
   const lines = [
     `🏆 *#${match.id}｜${match.dateKey} (${match.weekday}) — ${match.gameName}${ruleHint}*`,
   ];
+  if (match.gameNote) {
+    lines.push(`🧩 擴充／備註：${match.gameNote}`);
+  }
   results.forEach((r, idx) => {
     const prefix = medals[idx] || `${idx + 1}.`;
     const crown = r.isWinner ? ' 👑' : '';
@@ -214,6 +218,368 @@ function maybeNotifyRailwayBot({ request, env, ctx, text }) {
   }
 }
 
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * 解析 BoardGameGeek XML API2 collection 回傳內容
+ * 僅保留「已擁有（own="1"）」的主遊戲（排除 boardgameexpansion）
+ */
+export function parseBggCollectionXml(xmlText) {
+  if (!xmlText || typeof xmlText !== 'string') return [];
+  const items = [];
+  const seenIds = new Set();
+  const itemRegex = /<item\b([^>]*)>([\s\S]*?)<\/item>/gi;
+
+  let match;
+  while ((match = itemRegex.exec(xmlText)) !== null) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+
+    const subtypeMatch = attrs.match(/\bsubtype="([^"]+)"/i);
+    const subtype = subtypeMatch ? subtypeMatch[1].toLowerCase() : 'boardgame';
+    if (subtype === 'boardgameexpansion') continue;
+
+    const statusMatch = body.match(/<status\b([^>]*)\/?>/i);
+    if (statusMatch) {
+      const ownMatch = statusMatch[1].match(/\bown="([^"]+)"/i);
+      if (ownMatch && ownMatch[1] !== '1') continue;
+    }
+
+    const idMatch = attrs.match(/\bobjectid="(\d+)"/i);
+    const bggId = idMatch ? Number(idMatch[1]) : null;
+    if (bggId && seenIds.has(bggId)) continue;
+
+    const nameMatch = body.match(/<name\b[^>]*>([\s\S]*?)<\/name>/i);
+    const name = decodeXmlEntities(nameMatch ? nameMatch[1] : '').trim();
+    if (!name) continue;
+
+    const yearMatch = body.match(/<yearpublished>(\d{4})<\/yearpublished>/i);
+    const yearPublished = yearMatch ? Number(yearMatch[1]) : null;
+
+    const thumbMatch = body.match(/<thumbnail>([\s\S]*?)<\/thumbnail>/i);
+    const thumbnail = decodeXmlEntities(thumbMatch ? thumbMatch[1] : '').trim();
+
+    const statsMatch = body.match(/<stats\b([^>]*)>/i);
+    let minPlayers = 2;
+    let maxPlayers = 4;
+    if (statsMatch) {
+      const minM = statsMatch[1].match(/\bminplayers="(\d+)"/i);
+      const maxM = statsMatch[1].match(/\bmaxplayers="(\d+)"/i);
+      if (minM && Number(minM[1]) > 0) minPlayers = Math.min(30, Number(minM[1]));
+      if (maxM && Number(maxM[1]) > 0) maxPlayers = Math.min(30, Number(maxM[1]));
+      if (maxPlayers < minPlayers) maxPlayers = minPlayers;
+    }
+
+    if (bggId) seenIds.add(bggId);
+    items.push({
+      bggId,
+      name,
+      minPlayers,
+      maxPlayers,
+      thumbnail,
+      yearPublished,
+    });
+  }
+
+  return items;
+}
+
+function parseCsvRows(csvText) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  const text = String(csvText || '').replace(/^\uFEFF/, '');
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * 解析從 BGG 收藏頁匯出的 collection.csv
+ * 僅匯入「已擁有（own = 1）」的主遊戲（排除 expansion / boardgameexpansion）
+ */
+export function parseBggCollectionCsv(csvText) {
+  const rows = parseCsvRows(csvText).filter((r) => r.some((c) => String(c).trim() !== ''));
+  if (rows.length < 2) return [];
+
+  const headerMap = new Map();
+  rows[0].forEach((h, idx) => {
+    headerMap.set(String(h || '').trim().toLowerCase(), idx);
+  });
+
+  const col = (r, ...names) => {
+    for (const n of names) {
+      const idx = headerMap.get(n);
+      if (idx !== undefined && r[idx] !== undefined) {
+        return String(r[idx]).trim();
+      }
+    }
+    return '';
+  };
+
+  const hasOwnCol = headerMap.has('own');
+  const items = [];
+  const seenKeys = new Set();
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (hasOwnCol) {
+      const ownVal = col(r, 'own').toLowerCase();
+      if (ownVal !== '1' && ownVal !== 'true' && ownVal !== 'yes') continue;
+    }
+
+    const itemType = col(r, 'itemtype', 'subtype', 'objecttype').toLowerCase();
+    if (itemType.includes('expansion')) continue;
+
+    const name = col(r, 'objectname', 'name', 'title');
+    if (!name) continue;
+
+    const rawId = col(r, 'objectid', 'bgg_id', 'id');
+    const bggId = /^\d+$/.test(rawId) ? Number(rawId) : null;
+    const dedupKey = bggId ? `id:${bggId}` : `name:${name.toLowerCase()}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    const minRaw = Number(col(r, 'minplayers'));
+    const maxRaw = Number(col(r, 'maxplayers'));
+    const minPlayers = Number.isFinite(minRaw) && minRaw >= 1 ? Math.min(30, minRaw) : 2;
+    const maxPlayers =
+      Number.isFinite(maxRaw) && maxRaw >= minPlayers ? Math.min(30, maxRaw) : Math.max(4, minPlayers);
+
+    const yearRaw = col(r, 'yearpublished', 'year');
+    const yearPublished = /^\d{4}$/.test(yearRaw) ? Number(yearRaw) : null;
+
+    items.push({
+      bggId,
+      name,
+      minPlayers,
+      maxPlayers,
+      thumbnail: col(r, 'thumbnail', 'image'),
+      yearPublished,
+    });
+  }
+
+  return items;
+}
+
+async function upsertBggGamesIntoDb(db, items, { username = DEFAULT_BGG_USERNAME, method = 'api' } = {}) {
+  const existingRes = await db.prepare('SELECT id, name, bgg_id, scoring_rule, category FROM games').all();
+  const byBggId = new Map();
+  const byNameLower = new Map();
+
+  for (const row of existingRes.results || []) {
+    if (row.bgg_id) byBggId.set(Number(row.bgg_id), row);
+    byNameLower.set(String(row.name || '').toLowerCase(), row);
+  }
+
+  const now = new Date().toISOString();
+  const stmts = [];
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const item of items) {
+    const existing =
+      (item.bggId && byBggId.get(item.bggId)) ||
+      byNameLower.get(item.name.toLowerCase()) ||
+      null;
+
+    if (existing) {
+      updatedCount += 1;
+      stmts.push(
+        db
+          .prepare(
+            `UPDATE games
+             SET bgg_id = COALESCE(?, bgg_id),
+                 min_players = ?,
+                 max_players = ?,
+                 thumbnail = CASE WHEN ? != '' THEN ? ELSE thumbnail END,
+                 year_published = COALESCE(?, year_published)
+             WHERE id = ?`
+          )
+          .bind(
+            item.bggId || null,
+            item.minPlayers,
+            item.maxPlayers,
+            item.thumbnail || '',
+            item.thumbnail || '',
+            item.yearPublished || null,
+            existing.id
+          )
+      );
+    } else {
+      addedCount += 1;
+      stmts.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO games
+             (name, min_players, max_players, scoring_rule, category, bgg_id, thumbnail, year_published, created_at)
+             VALUES (?, ?, ?, 'highest', 'BGG 收藏', ?, ?, ?, ?)`
+          )
+          .bind(
+            item.name,
+            item.minPlayers,
+            item.maxPlayers,
+            item.bggId || null,
+            item.thumbnail || '',
+            item.yearPublished || null,
+            now
+          )
+      );
+    }
+  }
+
+  const meta = {
+    username: String(username || DEFAULT_BGG_USERNAME).trim() || DEFAULT_BGG_USERNAME,
+    lastSyncedAt: now,
+    totalFetched: items.length,
+    addedCount,
+    updatedCount,
+    lastMethod: method,
+  };
+
+  stmts.push(
+    db
+      .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+      .bind('bgg_sync_meta', JSON.stringify(meta))
+  );
+
+  // 分批寫入避免單次 D1 batch 語句過多
+  const CHUNK_SIZE = 60;
+  for (let i = 0; i < stmts.length; i += CHUNK_SIZE) {
+    await db.batch(stmts.slice(i, i + CHUNK_SIZE));
+  }
+
+  return meta;
+}
+
+export async function syncBggCollectionToDb(
+  db,
+  {
+    username = DEFAULT_BGG_USERNAME,
+    token = '',
+    fetchImpl = globalThis.fetch,
+    retryDelayMs = 2500,
+    maxRetries = 4,
+  } = {}
+) {
+  const cleanUser = String(username || DEFAULT_BGG_USERNAME).trim();
+  const cleanToken = String(token || '').trim();
+  if (!cleanUser) {
+    return { ok: false, status: 400, error: '請提供有效的 BoardGameGeek 帳號名稱。' };
+  }
+  if (!cleanToken) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        '尚未設定 BGG_API_TOKEN。自 2025 年 7 月起 BGG 官方 API 須使用免費 Bearer Token（請於 boardgamegeek.com/applications 申請後貼至 Cloudflare Secrets，或先使用「匯入 BGG CSV」立即匯入收藏）。',
+    };
+  }
+
+  // 只抓取「已擁有（own=1）」且排除擴充（excludesubtype=boardgameexpansion）的主遊戲
+  const apiUrl =
+    `https://boardgamegeek.com/xmlapi2/collection` +
+    `?username=${encodeURIComponent(cleanUser)}&own=1&stats=1&excludesubtype=boardgameexpansion`;
+
+  let xmlText = '';
+  let lastStatus = 0;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetchImpl(apiUrl, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        Accept: 'application/xml, text/xml',
+      },
+    });
+    lastStatus = res.status;
+
+    if (res.status === 200) {
+      xmlText = await res.text();
+      break;
+    }
+
+    if (res.status === 202 && attempt < maxRetries) {
+      if (retryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+      }
+      continue;
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'BGG API Token 驗證失敗（HTTP 401/403），請確認 Cloudflare 的 BGG_API_TOKEN 設定正確且已獲 BGG 批核。',
+      };
+    }
+
+    return {
+      ok: false,
+      status: 502,
+      error: `BGG 伺服器暫時無法回應（HTTP ${res.status}），請稍後再試或改用 BGG CSV 匯入。`,
+    };
+  }
+
+  if (!xmlText) {
+    return {
+      ok: false,
+      status: 202,
+      error: 'BGG 正在排隊整理你的收藏清單（HTTP 202），請等候約 5–10 秒後再點擊一次「同步 BGG」。',
+    };
+  }
+
+  const parsed = parseBggCollectionXml(xmlText);
+  const meta = await upsertBggGamesIntoDb(db, parsed, { username: cleanUser, method: 'api' });
+  return { ok: true, status: 200, meta, parsedCount: parsed.length };
+}
+
 let schemaReady = false;
 
 async function ensureSchema(db) {
@@ -228,9 +594,30 @@ async function ensureSchema(db) {
         db.prepare('DROP TABLE IF EXISTS match_results'),
         db.prepare('DROP TABLE IF EXISTS matches'),
       ]);
+    } else if (cols.length > 0 && !cols.includes('game_note')) {
+      await db.prepare("ALTER TABLE matches ADD COLUMN game_note TEXT NOT NULL DEFAULT ''").run();
     }
   } catch {
     // 忽略首次建表前的查詢
+  }
+
+  // 自動升級舊版 games 表（補上 BGG 欄位）
+  try {
+    const gameCols = await db.prepare('PRAGMA table_info(games)').all();
+    const gCols = (gameCols.results || []).map((c) => c.name);
+    if (gCols.length > 0) {
+      if (!gCols.includes('bgg_id')) {
+        await db.prepare('ALTER TABLE games ADD COLUMN bgg_id INTEGER').run();
+      }
+      if (!gCols.includes('thumbnail')) {
+        await db.prepare("ALTER TABLE games ADD COLUMN thumbnail TEXT NOT NULL DEFAULT ''").run();
+      }
+      if (!gCols.includes('year_published')) {
+        await db.prepare('ALTER TABLE games ADD COLUMN year_published INTEGER').run();
+      }
+    }
+  } catch {
+    // ignore
   }
 
   try {
@@ -278,8 +665,15 @@ async function ensureSchema(db) {
         max_players INTEGER NOT NULL DEFAULT 4,
         scoring_rule TEXT NOT NULL DEFAULT 'highest',
         category TEXT NOT NULL DEFAULT '',
+        bgg_id INTEGER UNIQUE,
+        thumbnail TEXT NOT NULL DEFAULT '',
+        year_published INTEGER,
         created_at TEXT NOT NULL
       )
+    `),
+    db.prepare(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_games_bgg_id
+        ON games (bgg_id) WHERE bgg_id IS NOT NULL
     `),
     db.prepare(`
       CREATE TABLE IF NOT EXISTS members (
@@ -297,6 +691,7 @@ async function ensureSchema(db) {
         date_key TEXT NOT NULL,
         weekday TEXT NOT NULL,
         game_id INTEGER NOT NULL,
+        game_note TEXT NOT NULL DEFAULT '',
         recorded_by TEXT NOT NULL DEFAULT '群友',
         created_at TEXT NOT NULL,
         FOREIGN KEY (game_id) REFERENCES games(id)
@@ -436,9 +831,9 @@ async function ensureSchema(db) {
       // 預置示範對局紀錄（對應 game_id = 1 卡坦島 及 4 位群組成員電話）
       db
         .prepare(
-          'INSERT INTO matches (id, iso_date, date_key, weekday, game_id, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO matches (id, iso_date, date_key, weekday, game_id, game_note, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         )
-        .bind(1, '2026-12-28', '28/12', '星期一', 1, 'Wayne', now),
+        .bind(1, '2026-12-28', '28/12', '星期一', 1, '基礎版（含最長道路計分）', 'Wayne', now),
       db
         .prepare('INSERT INTO match_results (match_id, member_phone, score) VALUES (?, ?, ?)')
         .bind(1, '85291234501', 10),
@@ -457,7 +852,7 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-async function readFullState(db) {
+async function readFullState(db, env = {}) {
   const [
     settingsRes,
     sessionsRes,
@@ -475,13 +870,13 @@ async function readFullState(db) {
       'SELECT id, session_id, name, member_phone, note, joined_at FROM players ORDER BY id ASC'
     ),
     db.prepare(
-      'SELECT id, name, min_players, max_players, scoring_rule, category, created_at FROM games ORDER BY id ASC'
+      'SELECT id, name, min_players, max_players, scoring_rule, category, bgg_id, thumbnail, year_published, created_at FROM games ORDER BY name COLLATE NOCASE ASC'
     ),
     db.prepare(
       'SELECT phone, name, source, in_group, updated_at FROM members ORDER BY in_group DESC, name ASC'
     ),
     db.prepare(
-      'SELECT id, iso_date, date_key, weekday, game_id, recorded_by, created_at FROM matches ORDER BY iso_date DESC, id DESC LIMIT 100'
+      'SELECT id, iso_date, date_key, weekday, game_id, game_note, recorded_by, created_at FROM matches ORDER BY iso_date DESC, id DESC LIMIT 100'
     ),
     db.prepare('SELECT id, match_id, member_phone, score FROM match_results ORDER BY id ASC'),
   ]);
@@ -496,6 +891,27 @@ async function readFullState(db) {
       venueInfo = JSON.parse(settingsMap.venue_info);
     } catch {
       venueInfo = DEFAULT_VENUE_INFO;
+    }
+  }
+
+  let bggSync = {
+    username: (env?.BGG_USERNAME || DEFAULT_BGG_USERNAME).trim(),
+    lastSyncedAt: null,
+    totalFetched: 0,
+    addedCount: 0,
+    updatedCount: 0,
+    lastMethod: null,
+    hasTokenConfigured: Boolean((env?.BGG_API_TOKEN || '').trim()),
+  };
+  if (settingsMap.bgg_sync_meta) {
+    try {
+      bggSync = {
+        ...bggSync,
+        ...JSON.parse(settingsMap.bgg_sync_meta),
+        hasTokenConfigured: Boolean((env?.BGG_API_TOKEN || '').trim()),
+      };
+    } catch {
+      // ignore invalid json
     }
   }
 
@@ -517,6 +933,9 @@ async function readFullState(db) {
     maxPlayers: Number(g.max_players),
     scoringRule: g.scoring_rule === 'lowest' ? 'lowest' : 'highest',
     category: g.category || '',
+    bggId: g.bgg_id ? Number(g.bgg_id) : null,
+    thumbnail: g.thumbnail || '',
+    yearPublished: g.year_published ? Number(g.year_published) : null,
     createdAt: g.created_at,
   }));
   const gameById = new Map(games.map((g) => [g.id, g]));
@@ -577,6 +996,7 @@ async function readFullState(db) {
       weekday: m.weekday,
       gameId,
       gameName: gameObj ? gameObj.name : `遊戲 #${gameId}`,
+      gameNote: m.game_note || '',
       scoringRule,
       recordedBy: m.recorded_by,
       createdAt: m.created_at,
@@ -587,6 +1007,7 @@ async function readFullState(db) {
   return {
     groupName: settingsMap.group_name || DEFAULT_GROUP_NAME,
     venueInfo,
+    bggSync,
     games,
     members,
     sessions,
@@ -677,9 +1098,68 @@ export default {
 
         // GET /api/state
         if (url.pathname === '/api/state' && request.method === 'GET') {
-          const state = await readFullState(env.DB);
+          const state = await readFullState(env.DB, env);
           return jsonResponse({
             ok: true,
+            state,
+            whatsappText: formatAllSessions(state, siteUrl),
+          });
+        }
+
+        // POST /api/games/sync-bgg — 從 BoardGameGeek XML API2 同步「已擁有（Owned）」的主遊戲
+        if (url.pathname === '/api/games/sync-bgg' && request.method === 'POST') {
+          const body = await readJsonBody(request);
+          const username =
+            String(body.username || env.BGG_USERNAME || DEFAULT_BGG_USERNAME).trim() ||
+            DEFAULT_BGG_USERNAME;
+          const token = String(env.BGG_API_TOKEN || '').trim();
+          const result = await syncBggCollectionToDb(env.DB, {
+            username,
+            token,
+            fetchImpl: env.__BGG_FETCH__ || globalThis.fetch,
+            retryDelayMs: env.__BGG_RETRY_DELAY_MS__ ?? 2500,
+          });
+          if (!result.ok) {
+            return jsonResponse({ ok: false, error: result.error }, result.status || 500);
+          }
+          const state = await readFullState(env.DB, env);
+          return jsonResponse({
+            ok: true,
+            syncMeta: result.meta,
+            state,
+            whatsappText: formatAllSessions(state, siteUrl),
+          });
+        }
+
+        // POST /api/games/import-bgg-csv — 匯入 BGG 收藏頁下載的 collection.csv（僅已擁有主遊戲，免 Token）
+        if (url.pathname === '/api/games/import-bgg-csv' && request.method === 'POST') {
+          const body = await readJsonBody(request);
+          const csvText = String(body.csvText || '');
+          const username =
+            String(body.username || env.BGG_USERNAME || DEFAULT_BGG_USERNAME).trim() ||
+            DEFAULT_BGG_USERNAME;
+          if (!csvText.trim()) {
+            return jsonResponse({ ok: false, error: '請上傳或貼上 BGG 匯出的 CSV 檔案內容。' }, 400);
+          }
+          const parsed = parseBggCollectionCsv(csvText);
+          if (!parsed.length) {
+            return jsonResponse(
+              {
+                ok: false,
+                error:
+                  'CSV 內找不到符合「已擁有（Own = 1）且非擴充」的主遊戲紀錄，請確認檔案是由 BGG Collection 頁匯出。',
+              },
+              400
+            );
+          }
+          const meta = await upsertBggGamesIntoDb(env.DB, parsed, {
+            username,
+            method: 'csv',
+          });
+          const state = await readFullState(env.DB, env);
+          return jsonResponse({
+            ok: true,
+            syncMeta: meta,
             state,
             whatsappText: formatAllSessions(state, siteUrl),
           });
@@ -1269,7 +1749,13 @@ export default {
             );
           }
 
-          const { rawDate, gameId, results, recordedBy = '群友' } = await readJsonBody(request);
+          const {
+            rawDate,
+            gameId,
+            gameNote = '',
+            results,
+            recordedBy = '群友',
+          } = await readJsonBody(request);
           const normalized = rawDate
             ? normalizeDateInput(String(rawDate))
             : normalizeDateInput(`${new Date().getDate()}/${new Date().getMonth() + 1}`);
@@ -1335,17 +1821,19 @@ export default {
             validatedResults.push({ memberPhone: phone, score: scoreNum });
           }
 
+          const cleanGameNote = String(gameNote || '').trim().slice(0, 160);
           const cleanRecorder = String(recordedBy || '').trim() || '群友';
           const now = new Date().toISOString();
 
           const insertMatch = await env.DB.prepare(
-            'INSERT INTO matches (iso_date, date_key, weekday, game_id, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO matches (iso_date, date_key, weekday, game_id, game_note, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
           )
             .bind(
               normalized.isoDate,
               normalized.dateKey,
               normalized.weekday,
               numericGameId,
+              cleanGameNote,
               cleanRecorder,
               now
             )
@@ -1367,7 +1855,7 @@ export default {
             )
           );
 
-          const state = await readFullState(env.DB);
+          const state = await readFullState(env.DB, env);
           const createdMatch = state.matches.find((m) => m.id === matchId) || state.matches[0];
           if (createdMatch) {
             maybeNotifyRailwayBot({
@@ -1405,7 +1893,7 @@ export default {
             env.DB.prepare('DELETE FROM matches WHERE id = ?').bind(matchId),
           ]);
 
-          const state = await readFullState(env.DB);
+          const state = await readFullState(env.DB, env);
           return jsonResponse({
             ok: true,
             deletedId: matchId,
@@ -1417,7 +1905,7 @@ export default {
         // PUT /api/venue
         if (url.pathname === '/api/venue' && request.method === 'PUT') {
           const body = await readJsonBody(request);
-          const current = await readFullState(env.DB);
+          const current = await readFullState(env.DB, env);
           const nextGroupName =
             typeof body.groupName === 'string' && body.groupName.trim()
               ? body.groupName.trim()
@@ -1452,7 +1940,7 @@ export default {
             ),
           ]);
 
-          const state = await readFullState(env.DB);
+          const state = await readFullState(env.DB, env);
           return jsonResponse({
             ok: true,
             state,
@@ -1473,5 +1961,29 @@ export default {
       return env.ASSETS.fetch(request);
     }
     return new Response('Not Found', { status: 404 });
+  },
+
+  // Cloudflare Cron Trigger：每日自動從 BoardGameGeek 同步「已擁有（Owned）」的主遊戲
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    const token = String(env.BGG_API_TOKEN || '').trim();
+    if (!token) return;
+
+    const job = (async () => {
+      await ensureSchema(env.DB);
+      const username = String(env.BGG_USERNAME || DEFAULT_BGG_USERNAME).trim() || DEFAULT_BGG_USERNAME;
+      await syncBggCollectionToDb(env.DB, {
+        username,
+        token,
+        fetchImpl: env.__BGG_FETCH__ || globalThis.fetch,
+        retryDelayMs: env.__BGG_RETRY_DELAY_MS__ ?? 3000,
+      });
+    })();
+
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(job);
+    } else {
+      await job;
+    }
   },
 };
